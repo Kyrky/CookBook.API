@@ -16,6 +16,8 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<CookBook.API.P
 {
     private readonly MongoDbContainer _dbContainer = new MongoDbBuilder()
         .WithImage("mongo:latest")
+        .WithLabel("com.docker.compose.project", "temp")
+        .WithLabel("com.docker.compose.service", "mongo-test")
         .Build();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
