@@ -10,11 +10,13 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        // Регистрация сервисов
+
         services.AddScoped<IRecipeService, RecipeService>();
         services.AddScoped<IMealPlanService, MealPlanService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ICollectionService, CollectionService>();
 
-        // Регистрация валидаторов (FluentValidation)
         services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
 
         return services;

@@ -13,22 +13,26 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // Настройка сериализации GUID для MongoDB (чтобы он понимал C# Guid)
         try
         {
             BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
         }
         catch (BsonSerializationException)
         {
-            // Уже зарегистрирован - игнорируем
+    
         }
 
         services.Configure<MongoDbSettings>(configuration.GetSection("MongoDbSettings"));
+        services.Configure<Authentication.JwtSettings>(configuration.GetSection("JwtSettings"));
 
         services.AddSingleton<MongoDbContext>();
+        services.AddSingleton<CookBook.Application.Services.Interfaces.IJwtTokenGenerator, Authentication.JwtTokenGenerator>();
 
         services.AddScoped<IRecipeRepository, RecipeRepository>();
         services.AddScoped<IMealPlanRepository, MealPlanRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICommentRepository, CommentRepository>();
+        services.AddScoped<ICollectionRepository, CollectionRepository>();
 
         return services;
     }

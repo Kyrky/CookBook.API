@@ -16,4 +16,8 @@ public class MongoDbContext
 
     public IMongoCollection<Recipe> Recipes => _database.GetCollection<Recipe>("recipes");
     public IMongoCollection<MealPlan> MealPlans => _database.GetCollection<MealPlan>("meal_plans");
+    public IMongoCollection<User> Users => _database.GetCollection<User>("users");
+    public IMongoCollection<Comment> Comments => _database.GetCollection<Comment>("comments");
+    public IMongoCollection<Collection> Collections => _database.GetCollection<Collection>("collections");
+
 }
