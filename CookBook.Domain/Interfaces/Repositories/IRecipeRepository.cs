@@ -1,12 +1,12 @@
+using System.Linq.Expressions;
 using CookBook.Domain.Entities;
 
 namespace CookBook.Domain.Interfaces.Repositories;
 
-public interface IRecipeRepository
+public interface IRecipeRepository : IRepository<Recipe>, IPagedRepository<Recipe>
 {
-    Task<Recipe?> GetByIdAsync(Guid id);
-    Task<IEnumerable<Recipe>> GetAllAsync();
-    Task AddAsync(Recipe recipe);
-    Task UpdateAsync(Recipe recipe);
-    Task DeleteAsync(Guid id);
+    // Recipe-specific methods can be added here if needed
+    Task<IEnumerable<Recipe>> GetByCategoryAsync(string category);
+    Task<IEnumerable<Recipe>> GetByCuisineAsync(string cuisine);
+    Task<IEnumerable<Recipe>> SearchByNameAsync(string searchTerm);
 }

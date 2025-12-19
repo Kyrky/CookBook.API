@@ -1,68 +1,71 @@
 using System.Net;
 using System.Net.Http.Json;
-using CookBook.Contracts.Collections.Requests;
-using CookBook.Contracts.Collections.Responses;
-using CookBook.Contracts.Collections.Responses;
+using CookBook.Contracts.Features.Collections;
+using CookBook.API.Controllers;
 using FluentAssertions;
 using Xunit;
+using MediatR;
+using Moq;
+using Microsoft.AspNetCore.Mvc;
+using CookBook.Application.Features.Collections.Queries.GetAllCollections;
 
 namespace CookBook.Tests.Controllers;
 
-public class CollectionsControllerTests : IntegrationTestBase
+public class CollectionsControllerTests
 {
-    public CollectionsControllerTests(IntegrationTestWebAppFactory factory) : base(factory)
+    private readonly Mock<IMediator> _mediatorMock;
+    private readonly CollectionsController _controller;
+
+    public CollectionsControllerTests()
     {
+        _mediatorMock = new Mock<IMediator>();
+        _controller = new CollectionsController(_mediatorMock.Object);
     }
 
     [Fact]
-    public async Task Create_Should_CreateCollection()
+    public async Task GetAll_Should_ReturnCollections()
     {
         // Arrange
-        var request = new CreateCollectionRequest
+        var expectedCollections = new List<CollectionDto>
         {
-            UserId = Guid.NewGuid(),
-            Name = "My Favorites",
-            Description = "Best recipes ever"
+            new() { Id = Guid.NewGuid(), Name = "My Favorites", Description = "Best recipes" },
+            new() { Id = Guid.NewGuid(), Name = "Weekend Meals", Description = "Weekend recipes" }
         };
 
+        _mediatorMock
+            .Setup(x => x.Send(It.IsAny<GetAllCollectionsQuery>(), default))
+            .ReturnsAsync(expectedCollections);
+
         // Act
-        var response = await Client.PostAsJsonAsync("/api/Collections", request);
+        var result = await _controller.GetAll();
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var collection = await response.Content.ReadFromJsonAsync<CollectionResponse>();
-        collection.Should().NotBeNull();
-        collection!.Name.Should().Be(request.Name);
-        collection.Id.Should().NotBeEmpty();
+        result.Should().BeOfType<ActionResult<IEnumerable<CollectionDto>>>();
+
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var actualCollections = okResult.Value.Should().BeAssignableTo<IEnumerable<CollectionDto>>().Subject;
+
+        actualCollections.Should().HaveCount(2);
+        actualCollections.First().Name.Should().Be("My Favorites");
     }
 
     [Fact]
-    public async Task AddRecipe_Should_AddRecipeIdToCollection()
+    public async Task GetAll_Should_HandleEmptyCollection()
     {
-        // Arrange - Create collection first
-        var createRequest = new CreateCollectionRequest
-        {
-            UserId = Guid.NewGuid(),
-            Name = "Weekend Dinner",
-            Description = null
-        };
-        var createResponse = await Client.PostAsJsonAsync("/api/Collections", createRequest);
-        var collection = await createResponse.Content.ReadFromJsonAsync<CollectionResponse>();
-        
-        var recipeId = Guid.NewGuid();
-        var addRequest = new AddRecipeToCollectionRequest { RecipeId = recipeId };
+        // Arrange
+        _mediatorMock
+            .Setup(x => x.Send(It.IsAny<GetAllCollectionsQuery>(), default))
+            .ReturnsAsync(new List<CollectionDto>());
 
         // Act
-        var response = await Client.PostAsJsonAsync($"/api/Collections/{collection!.Id}/recipes", addRequest);
+        var result = await _controller.GetAll();
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        result.Should().BeOfType<ActionResult<IEnumerable<CollectionDto>>>();
 
-        // Verify it was added
-        var getResponse = await Client.GetAsync($"/api/Collections/user/{createRequest.UserId}");
-        var collections = await getResponse.Content.ReadFromJsonAsync<List<CollectionResponse>>();
-        
-        var updatedCollection = collections!.First(c => c.Id == collection.Id);
-        updatedCollection.RecipeIds.Should().Contain(recipeId);
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var collections = okResult.Value.Should().BeAssignableTo<IEnumerable<CollectionDto>>().Subject;
+
+        collections.Should().BeEmpty();
     }
 }

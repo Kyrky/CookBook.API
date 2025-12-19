@@ -1,5 +1,12 @@
-using CookBook.Application.Services.Interfaces;
-using CookBook.Domain.Entities;
+using MediatR;
+using CookBook.Application.Features.Recipes.Commands.CreateRecipe;
+using CookBook.Application.Features.Recipes.Commands.UpdateRecipe;
+using CookBook.Application.Features.Recipes.Commands.DeleteRecipe;
+using CookBook.Application.Features.Recipes.Queries.GetAllRecipes;
+using CookBook.Application.Features.Recipes.Queries.GetRecipeById;
+using CookBook.Application.Features.Common;
+using CookBook.Contracts.Features.Recipes;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CookBook.API.Controllers;
@@ -8,54 +15,66 @@ namespace CookBook.API.Controllers;
 [Route("api/[controller]")]
 public class RecipesController : ControllerBase
 {
-    private readonly IRecipeService _recipeService;
+    private readonly IMediator _mediator;
 
-    public RecipesController(IRecipeService recipeService)
+    public RecipesController(IMediator mediator)
     {
-        _recipeService = recipeService;
+        _mediator = mediator;
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Recipe>>> GetAll()
+    public async Task<ActionResult<PagedResult<RecipeDto>>> GetAll(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? category = null,
+        [FromQuery] string? cuisine = null,
+        [FromQuery] string? searchTerm = null)
     {
-        var recipes = await _recipeService.GetAllRecipesAsync();
-        return Ok(recipes);
+        var query = new GetAllRecipesQuery
+        {
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            Category = category,
+            Cuisine = cuisine,
+            SearchTerm = searchTerm
+        };
+
+        var result = await _mediator.Send(query);
+        return Ok(result);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<Recipe>> GetById(Guid id)
+    public async Task<ActionResult<RecipeDto>> GetById(Guid id)
     {
-        var recipe = await _recipeService.GetRecipeByIdAsync(id);
-        if (recipe == null)
-        {
-            return NotFound();
-        }
-        return Ok(recipe);
+        var query = new GetRecipeByIdQuery { Id = id };
+        var result = await _mediator.Send(query);
+
+        return Ok(result);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Recipe>> Create(Recipe recipe)
+    [Authorize]
+    public async Task<ActionResult<RecipeDto>> Create([FromBody] CreateRecipeCommand command)
     {
-        var createdRecipe = await _recipeService.CreateRecipeAsync(recipe);
-        return CreatedAtAction(nameof(GetById), new { id = createdRecipe.Id }, createdRecipe);
+        var result = await _mediator.Send(command);
+        return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(Guid id, Recipe recipe)
+    [Authorize]
+    public async Task<ActionResult<RecipeDto>> Update(Guid id, [FromBody] UpdateRecipeCommand command)
     {
-        if (id != recipe.Id)
-        {
-            return BadRequest();
-        }
-
-        await _recipeService.UpdateRecipeAsync(recipe);
-        return NoContent();
+        command.Id = id;
+        var result = await _mediator.Send(command);
+        return Ok(result);
     }
 
     [HttpDelete("{id}")]
+    [Authorize]
     public async Task<IActionResult> Delete(Guid id)
     {
-        await _recipeService.DeleteRecipeAsync(id);
+        var command = new DeleteRecipeCommand { Id = id };
+        await _mediator.Send(command);
         return NoContent();
     }
 }

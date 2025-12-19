@@ -1,7 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using CookBook.Application.Services.Interfaces;
+using CookBook.Domain.Interfaces;
 using CookBook.Domain.Entities;
 using CookBook.Infrastructure.Authentication;
 using Microsoft.Extensions.Options;
@@ -18,7 +18,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         _jwtSettings = jwtSettings.Value;
     }
 
-    public string GeneratepToken(User user)
+    public string GenerateToken(User user)
     {
         var claims = new List<Claim>
         {

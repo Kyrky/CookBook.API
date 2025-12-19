@@ -1,6 +1,7 @@
-using CookBook.Application.Services.Interfaces;
-using CookBook.Contracts.Auth.Requests;
-using CookBook.Contracts.Auth.Responses;
+using MediatR;
+using CookBook.Application.Features.Auth.Commands.Register;
+using CookBook.Application.Features.Auth.Commands.Login;
+using CookBook.Contracts.Features.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CookBook.API.Controllers;
@@ -9,39 +10,24 @@ namespace CookBook.API.Controllers;
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
-    private readonly IUserService _userService;
-    private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IMediator _mediator;
 
-    public AuthController(IUserService userService, IJwtTokenGenerator jwtTokenGenerator)
+    public AuthController(IMediator mediator)
     {
-        _userService = userService;
-        _jwtTokenGenerator = jwtTokenGenerator;
+        _mediator = mediator;
+    }
+
+    [HttpPost("register")]
+    public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterCommand command)
+    {
+        var result = await _mediator.Send(command);
+        return Ok(result);
     }
 
     [HttpPost("login")]
-    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
+    public async Task<ActionResult<AuthResponseDto>> Login([FromBody] LoginCommand command)
     {
-        var user = await _userService.GetUserByEmailAsync(request.Email);
-        if (user == null)
-        {
-            return Unauthorized("Invalid credentials.");
-        }
-
-        var isPasswordValid = await _userService.VerifyPasswordAsync(user, request.Password);
-        if (!isPasswordValid)
-        {
-            return Unauthorized("Invalid credentials.");
-        }
-
-        var token = _jwtTokenGenerator.GeneratepToken(user);
-
-        return Ok(new AuthResponse
-        {
-            Id = user.Id,
-            Email = user.Email,
-            FirstName = user.FirstName,
-            LastName = user.LastName,
-            Token = token
-        });
+        var result = await _mediator.Send(command);
+        return Ok(result);
     }
 }

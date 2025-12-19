@@ -1,7 +1,7 @@
-using CookBook.Application.Services.Interfaces;
-using CookBook.Contracts.Comments.Requests;
-using CookBook.Contracts.Comments.Responses;
-using CookBook.Domain.Entities;
+using MediatR;
+using CookBook.Application.Features.Comments.Queries.GetAllComments;
+using CookBook.Contracts.Features.Comments;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CookBook.API.Controllers;
@@ -10,47 +10,18 @@ namespace CookBook.API.Controllers;
 [Route("api/[controller]")]
 public class CommentsController : ControllerBase
 {
-    private readonly ICommentService _commentService;
+    private readonly IMediator _mediator;
 
-    public CommentsController(ICommentService commentService)
+    public CommentsController(IMediator mediator)
     {
-        _commentService = commentService;
+        _mediator = mediator;
     }
 
-    [HttpPost]
-    public async Task<ActionResult<CommentResponse>> Create(CreateCommentRequest request)
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<CommentDto>>> GetAll(Guid? recipeId = null)
     {
-        var comment = new Comment
-        {
-            RecipeId = request.RecipeId,
-            UserId = request.UserId,
-            Text = request.Text,
-            Rating = request.Rating
-        };
-
-        var createdForApi = await _commentService.AddCommentAsync(comment);
-
-        var response = MapToResponse(createdForApi);
-        return CreatedAtAction(nameof(Get), new { recipeId = response.RecipeId }, response);
-    }
-
-    [HttpGet("{recipeId}")]
-    public async Task<ActionResult<List<CommentResponse>>> Get(Guid recipeId)
-    {
-        var comments = await _commentService.GetCommentsForRecipeAsync(recipeId);
-        return Ok(comments.Select(MapToResponse));
-    }
-
-    private static CommentResponse MapToResponse(Comment comment)
-    {
-        return new CommentResponse
-        {
-            Id = comment.Id,
-            RecipeId = comment.RecipeId,
-            UserId = comment.UserId,
-            Text = comment.Text,
-            Rating = comment.Rating,
-            CreatedAt = comment.CreatedAt
-        };
+        var query = new GetAllCommentsQuery { RecipeId = recipeId };
+        var result = await _mediator.Send(query);
+        return Ok(result);
     }
 }

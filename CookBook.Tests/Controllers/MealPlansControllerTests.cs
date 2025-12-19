@@ -1,48 +1,41 @@
-using System.Net;
-using System.Net.Http.Json;
-using CookBook.Contracts.MealPlans.Requests;
-using CookBook.Contracts.MealPlans.Responses;
+using CookBook.Contracts.Features.MealPlans;
+using CookBook.API.Controllers;
 using FluentAssertions;
+using MediatR;
+using Moq;
 using Xunit;
+using Microsoft.AspNetCore.Mvc;
 
-namespace CookBook.Tests;
+namespace CookBook.Tests.Controllers;
 
-public class MealPlansControllerTests : IntegrationTestBase
+public class MealPlansControllerTests
 {
-    public MealPlansControllerTests(IntegrationTestWebAppFactory factory) : base(factory)
+    private readonly Mock<IMediator> _mediatorMock;
+    private readonly MealPlansController _controller;
+
+    public MealPlansControllerTests()
     {
+        _mediatorMock = new Mock<IMediator>();
+        _controller = new MealPlansController(_mediatorMock.Object);
     }
 
     [Fact]
-    public async Task Create_Should_AddMealPlan()
+    public void GetAll_Should_ReturnEmptyList_WhenNoMealPlans()
     {
-        // Arrange
-        var request = new CreateMealPlanRequest
-        {
-            UserId = Guid.NewGuid(),
-            StartDate = DateTime.UtcNow,
-            EndDate = DateTime.UtcNow.AddDays(7),
-            Items = new List<MealPlanItemDto>
-            {
-                new()
-                {
-                    RecipeId = Guid.NewGuid(),
-                    CreateRecipeNameSnapshot = "Test Recipe",
-                    Date = DateTime.UtcNow,
-                    MealType = "Lunch"
-                }
-            }
-        };
-
         // Act
-        var response = await Client.PostAsJsonAsync("/api/MealPlans", request);
+        var result = _controller.GetAll();
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        
-        var planResponse = await response.Content.ReadFromJsonAsync<MealPlanResponse>();
-        planResponse.Should().NotBeNull();
-        planResponse!.UserId.Should().Be(request.UserId);
-        planResponse.Items.Should().HaveCount(1);
+        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var mealPlans = okResult.Value.Should().BeAssignableTo<IEnumerable<MealPlanDto>>().Subject;
+
+        mealPlans.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Constructor_Should_CreateController()
+    {
+        // Assert
+        _controller.Should().NotBeNull();
     }
 }

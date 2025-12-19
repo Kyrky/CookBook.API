@@ -1,60 +1,28 @@
-using CookBook.Application.Services.Interfaces;
-using CookBook.Contracts.Collections.Requests;
-using CookBook.Contracts.Collections.Responses;
-using CookBook.Domain.Entities;
+using MediatR;
+using CookBook.Application.Features.Collections.Queries.GetAllCollections;
+using CookBook.Contracts.Features.Collections;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CookBook.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class CollectionsController : ControllerBase
 {
-    private readonly ICollectionService _service;
+    private readonly IMediator _mediator;
 
-    public CollectionsController(ICollectionService service)
+    public CollectionsController(IMediator mediator)
     {
-        _service = service;
+        _mediator = mediator;
     }
 
-    [HttpPost]
-    public async Task<ActionResult<CollectionResponse>> Create(CreateCollectionRequest request)
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<CollectionDto>>> GetAll()
     {
-        var collection = new Collection
-        {
-            UserId = request.UserId,
-            Name = request.Name,
-            Description = request.Description
-        };
-
-        var created = await _service.CreateCollectionAsync(collection);
-        return Ok(MapToResponse(created));
-    }
-
-    [HttpGet("user/{userId}")]
-    public async Task<ActionResult<List<CollectionResponse>>> GetByUser(Guid userId)
-    {
-        var collections = await _service.GetCollectionsByUserIdAsync(userId);
-        return Ok(collections.Select(MapToResponse));
-    }
-
-    [HttpPost("{id}/recipes")]
-    public async Task<IActionResult> AddRecipe(Guid id, [FromBody] AddRecipeToCollectionRequest request)
-    {
-        await _service.AddRecipeToCollectionAsync(id, request.RecipeId);
-        return Ok();
-    }
-
-    private static CollectionResponse MapToResponse(Collection collection)
-    {
-        return new CollectionResponse
-        {
-            Id = collection.Id,
-            UserId = collection.UserId,
-            Name = collection.Name,
-            Description = collection.Description,
-            RecipeIds = collection.RecipeIds,
-            CreatedAt = collection.CreatedAt
-        };
+        var query = new GetAllCollectionsQuery();
+        var result = await _mediator.Send(query);
+        return Ok(result);
     }
 }

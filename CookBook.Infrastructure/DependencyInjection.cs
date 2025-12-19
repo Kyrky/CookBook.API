@@ -1,6 +1,9 @@
 using CookBook.Infrastructure.Persistence.MongoDB;
 using CookBook.Infrastructure.Persistence.MongoDB.Repositories;
+using CookBook.Infrastructure.Authentication;
 using CookBook.Domain.Interfaces.Repositories;
+using CookBook.Domain.Interfaces;
+using CookBook.Application.Features.Common.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
@@ -23,16 +26,17 @@ public static class DependencyInjection
         }
 
         services.Configure<MongoDbSettings>(configuration.GetSection("MongoDbSettings"));
-        services.Configure<Authentication.JwtSettings>(configuration.GetSection("JwtSettings"));
+        services.Configure<JwtSettings>(configuration.GetSection("JwtSettings"));
 
         services.AddSingleton<MongoDbContext>();
-        services.AddSingleton<CookBook.Application.Services.Interfaces.IJwtTokenGenerator, Authentication.JwtTokenGenerator>();
+        services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddScoped<ISearchService, Services.SearchService>();
 
         services.AddScoped<IRecipeRepository, RecipeRepository>();
-        services.AddScoped<IMealPlanRepository, MealPlanRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<ICommentRepository, CommentRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();
+        services.AddScoped<ICommentRepository, CommentRepository>();
+        services.AddScoped<IMealPlanRepository, MealPlanRepository>();
 
         return services;
     }

@@ -1,45 +1,28 @@
+using System.Linq.Expressions;
 using CookBook.Domain.Entities;
 using CookBook.Domain.Interfaces.Repositories;
 using MongoDB.Driver;
 
 namespace CookBook.Infrastructure.Persistence.MongoDB.Repositories;
 
-public class RecipeRepository : IRecipeRepository
+public class RecipeRepository : BaseRepository<Recipe>, IRecipeRepository
 {
-    private readonly MongoDbContext _context;
-
-    public RecipeRepository(MongoDbContext context)
+    public RecipeRepository(MongoDbContext context) : base(context, "Recipes")
     {
-        _context = context;
     }
 
-    public async Task<Recipe?> GetByIdAsync(Guid id)
+    public async Task<IEnumerable<Recipe>> GetByCategoryAsync(string category)
     {
-        return await _context.Recipes
-            .Find(r => r.Id == id)
-            .FirstOrDefaultAsync();
+        return await FindAsync(r => r.Category == category);
     }
 
-    public async Task<IEnumerable<Recipe>> GetAllAsync()
+    public async Task<IEnumerable<Recipe>> GetByCuisineAsync(string cuisine)
     {
-        // В реальном проекте тут нужна пагинация, но пока вернем все
-        return await _context.Recipes
-            .Find(_ => true)
-            .ToListAsync();
+        return await FindAsync(r => r.Cuisine == cuisine);
     }
 
-    public async Task AddAsync(Recipe recipe)
+    public async Task<IEnumerable<Recipe>> SearchByNameAsync(string searchTerm)
     {
-        await _context.Recipes.InsertOneAsync(recipe);
-    }
-
-    public async Task UpdateAsync(Recipe recipe)
-    {
-        await _context.Recipes.ReplaceOneAsync(r => r.Id == recipe.Id, recipe);
-    }
-
-    public async Task DeleteAsync(Guid id)
-    {
-        await _context.Recipes.DeleteOneAsync(r => r.Id == id);
+        return await FindAsync(r => r.Name.Contains(searchTerm));
     }
 }

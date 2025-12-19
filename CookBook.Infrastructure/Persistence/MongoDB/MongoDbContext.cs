@@ -7,10 +7,13 @@ namespace CookBook.Infrastructure.Persistence.MongoDB;
 public class MongoDbContext
 {
     private readonly IMongoDatabase _database;
+    public IMongoClient Client { get; private set; }
+    public IMongoDatabase Database => _database;
 
     public MongoDbContext(IOptions<MongoDbSettings> settings)
     {
         var client = new MongoClient(settings.Value.ConnectionString);
+        Client = client;
         _database = client.GetDatabase(settings.Value.DatabaseName);
     }
 

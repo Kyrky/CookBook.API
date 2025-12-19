@@ -1,5 +1,7 @@
 using CookBook.Infrastructure;
 using CookBook.Application;
+using CookBook.API.Middleware;
+using Serilog;
 
 namespace CookBook.API
 {
@@ -8,6 +10,16 @@ namespace CookBook.API
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            // Configure Serilog
+            Log.Logger = new LoggerConfiguration()
+                .ReadFrom.Configuration(builder.Configuration)
+                .Enrich.FromLogContext()
+                .WriteTo.Console()
+                .WriteTo.File("logs/cookbook-.txt", rollingInterval: RollingInterval.Day)
+                .CreateLogger();
+
+            builder.Host.UseSerilog();
 
             // Add services to the container.
 
@@ -23,8 +35,12 @@ namespace CookBook.API
             var jwtSettings = new CookBook.Infrastructure.Authentication.JwtSettings();
             builder.Configuration.Bind("JwtSettings", jwtSettings);
             
-            builder.Services.AddAuthentication(defaultScheme: Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer(options => 
+            builder.Services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
                 {
                     options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
                     {
@@ -39,6 +55,15 @@ namespace CookBook.API
                     };
                 });
 
+            // Add Authorization
+            builder.Services.AddAuthorization(options =>
+            {
+                options.AddPolicy("UserOnly", policy =>
+                    policy.RequireRole("User", "Admin"));
+                options.AddPolicy("AdminOnly", policy =>
+                    policy.RequireRole("Admin"));
+            });
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
@@ -48,15 +73,29 @@ namespace CookBook.API
                 app.UseSwaggerUI();
             }
 
+            // Global Exception Handler
+            app.UseMiddleware<GlobalExceptionMiddleware>();
+
             app.UseHttpsRedirection();
 
             app.UseAuthentication();
             app.UseAuthorization();
 
-
             app.MapControllers();
 
-            app.Run();
+            try
+            {
+                Log.Information("Starting CookBook API");
+                app.Run();
+            }
+            catch (Exception ex)
+            {
+                Log.Fatal(ex, "Application terminated unexpectedly");
+            }
+            finally
+            {
+                Log.CloseAndFlush();
+            }
         }
     }
 }
